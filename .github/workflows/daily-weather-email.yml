@@ -19,7 +19,6 @@ jobs:
       EMAIL_ADDRESS: ${{ secrets.EMAIL_ADDRESS }}
       EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
       RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}
-      WEATHERMATE_DB_PATH: ${{ runner.temp }}/weathermate-actions.db
 
     steps:
       - name: Check out repository
@@ -35,4 +34,4 @@ jobs:
         run: python -m pip install --upgrade pip -r requirements.txt
 
       - name: Send daily WeatherMate report
-        run: python github_weather_email.py
+        run: WEATHERMATE_DB_PATH="$RUNNER_TEMP/weathermate-actions.db" python github_weather_email.py
