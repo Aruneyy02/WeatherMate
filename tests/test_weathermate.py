@@ -17,6 +17,7 @@ import agent
 import app as app_module
 import database as db
 import email_service
+import github_weather_email
 import news_service
 import scheduler_service as sched
 import weather
@@ -449,6 +450,84 @@ def test_simplified_navigation_and_ai_chat_route(isolated_env, monkeypatch):
     )
     assert response.status_code == 200
     assert "suitable" in response.get_data(as_text=True).lower()
+
+
+def test_github_actions_daily_email_mocked(isolated_env, monkeypatch, tmp_path):
+    db_path = tmp_path / "actions.db"
+    monkeypatch.setenv("WEATHERMATE_DB_PATH", str(db_path))
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setenv("GROQ_MODEL", "test-model")
+    monkeypatch.setenv("EMAIL_ADDRESS", "sender@example.com")
+    monkeypatch.setenv("EMAIL_APP_PASSWORD", "test-app-password")
+    monkeypatch.setenv("RECIPIENT_EMAIL", "recipient@example.com")
+
+    monkeypatch.setattr(
+        github_weather_email,
+        "fetch_full_weather",
+        lambda *args, **kwargs: {
+            "data": {
+                "current": {
+                    "temperature_c": 25,
+                    "humidity_pct": 60,
+                    "wind_speed_kmh": 10,
+                    "precipitation_probability_pct": 20,
+                    "condition": "Partly cloudy",
+                }
+            },
+            "error": None,
+        },
+    )
+    monkeypatch.setattr(
+        github_weather_email.agent,
+        "generate_lifestyle_advice",
+        lambda *args, **kwargs: {"advice": {"what_to_wear": ["Light clothes"]}},
+    )
+    monkeypatch.setattr(
+        github_weather_email,
+        "fetch_latest_news",
+        lambda **kwargs: {"international": [], "india": []},
+    )
+
+    def fake_send(**kwargs):
+        assert db.is_email_authorized(kwargs["recipient_email"])
+        return {"success": True}
+
+    monkeypatch.setattr(
+        github_weather_email.email_service,
+        "send_advanced_weather_report",
+        fake_send,
+    )
+    assert github_weather_email.run() == 0
+
+
+def test_github_actions_daily_email_delivery_failure(isolated_env, monkeypatch, tmp_path):
+    monkeypatch.setenv("WEATHERMATE_DB_PATH", str(tmp_path / "actions.db"))
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setenv("GROQ_MODEL", "test-model")
+    monkeypatch.setenv("EMAIL_ADDRESS", "sender@example.com")
+    monkeypatch.setenv("EMAIL_APP_PASSWORD", "test-app-password")
+    monkeypatch.setenv("RECIPIENT_EMAIL", "recipient@example.com")
+    monkeypatch.setattr(
+        github_weather_email,
+        "fetch_full_weather",
+        lambda *args, **kwargs: {"data": {"current": {}}, "error": None},
+    )
+    monkeypatch.setattr(
+        github_weather_email.agent,
+        "generate_lifestyle_advice",
+        lambda *args, **kwargs: {"advice": None},
+    )
+    monkeypatch.setattr(
+        github_weather_email,
+        "fetch_latest_news",
+        lambda **kwargs: {"international": [], "india": []},
+    )
+    monkeypatch.setattr(
+        github_weather_email.email_service,
+        "send_advanced_weather_report",
+        lambda **kwargs: {"success": False},
+    )
+    assert github_weather_email.run() != 0
 
 
 def test_cycling_visibility_and_best_outdoor_time_analysis(isolated_env, monkeypatch):

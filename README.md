@@ -107,3 +107,19 @@ python app.py
 ```bash
 python -m pytest -v
 ```
+
+## GitHub Actions daily email
+
+The repository includes `.github/workflows/daily-weather-email.yml`. It runs at 09:00 IST (03:30 UTC), and can also be started manually.
+
+1. Create or open the GitHub repository and enable **Actions** in **Settings → Actions → General**.
+2. Open **Settings → Secrets and variables → Actions → New repository secret**.
+3. Add `GROQ_API_KEY`, `GROQ_MODEL`, `EMAIL_ADDRESS`, `EMAIL_APP_PASSWORD`, and `RECIPIENT_EMAIL`.
+4. Run **Actions → Daily WeatherMate AI Email → Run workflow** for a manual test.
+5. Open the run to inspect logs. Logs contain status only and do not print secret values or the recipient address.
+
+The workflow uses a temporary SQLite database and explicitly authorizes `RECIPIENT_EMAIL` in that temporary allowlist. It does not upload the database or .env.
+
+To change the scheduled time, edit the `cron` expression in the workflow. GitHub Actions uses UTC. For HH:MM IST, convert IST to UTC (subtract 5 hours 30 minutes). For example, 09:00 IST is `30 3 * * *`.
+
+Local APScheduler remains available separately and is not started by GitHub Actions.
